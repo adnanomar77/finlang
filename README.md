@@ -6,7 +6,7 @@ The implementation provides a complete compilation and execution pipeline:
 
 source .fin → lexer → parser → AST → type checker → typed AST → bytecode → verified VM → atomic state transition
 
-The current semantics version is finlang-0.1.
+The current semantics version is finlang-0.2.
 
 Language
 
@@ -43,6 +43,7 @@ expr ::= let IDENT = expr in expr
        | repay(IDENT, IDENT, expr, expr)
        | priceUpdate(expr, expr)
        | liquidate(expr)
+       | money(NUMBER, CURRENCY, SCALE)
        | NUMBER
        | IDENT
 
@@ -166,6 +167,8 @@ The repository also contains:
 * Coq proof artifacts
 * security and threat-model documentation
 
+The governance module uses Ed25519 signatures for rule-pack approvals. Approval roles are kept separate from signing credentials, and signatures are verified with an explicit public key.
+
 CLI
 
 After installation:
@@ -249,10 +252,10 @@ Documentation
 * Security — Security reporting information.
 * Security Audit — Internal security review scope.
 
-Status
+Release status
 
-FinLang 0.1.3 is a research and engineering prototype.
+FinLang 0.2.0 is prepared for GitHub and crates.io release validation.
 
 The implementation is designed to provide a deterministic and statically checked foundation for financial-contract execution, including a typed language, linear resources, oracle policies, bytecode execution, atomic state transitions, execution evidence, and verification mechanisms.
 
-It is not presented as production financial infrastructure or as having undergone an independent production security audit.
+It is not presented as production financial infrastructure until an independent security audit is completed. PyPI publication is not applicable to the Rust crates; Python bindings would require a separate PyO3/maturin package.

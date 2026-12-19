@@ -4,6 +4,12 @@ use crate::{
 };
 #[derive(Debug, Clone, PartialEq)]
 pub enum TypedExpr {
+    Money {
+        minor: i128,
+        currency: crate::ast::Currency,
+        scale: u8,
+        ty: Type,
+    },
     Int {
         value: u64,
         ty: Type,

@@ -1,13 +1,16 @@
 use finlang_core::{
     bytecode::{compile as compile_bytecode, Vm},
     compiler::{canonical_debug, compile_source},
+    patterns::Transaction,
+    rule_program::{classify_at, parse_program, validate_program},
     state::FinancialState,
 };
 use std::{collections::HashMap, env, fs, process};
 
 fn usage() {
     eprintln!("Usage:");
-    eprintln!("  finlang <check|compile|format> <file.fin>");
+    eprintln!("  finlang <check|compile|format|validate> <file.fin>");
+    eprintln!("  finlang run-rules <rules.fin> --id ID --merchant NAME --amount MINOR --executed-at ISO-8601 [--currency CODE] [--date YYYY-MM-DD] [--merchant-id ID] [--flag FLAG]");
     eprintln!("  finlang run <file.fin> [--feedA <value>] [--feedB <value>]");
     eprintln!("  finlang run <file.fin> [--oracle <name> <value>]");
     eprintln!("  finlang run <file.fin> --live");
@@ -110,6 +113,105 @@ fn main() {
                 process::exit(1);
             }
         },
+
+        "validate" => {
+            let program = match parse_program(&text) {
+                Ok(p) => p,
+                Err(ds) => {
+                    for d in ds {
+                        eprintln!("{}", d);
+                    }
+                    process::exit(1);
+                }
+            };
+            let report = validate_program(&program);
+            println!("{}", report.render());
+            if report.has_critical_errors() {
+                process::exit(1);
+            }
+        }
+
+        "run-rules" => {
+            let program = match parse_program(&text) {
+                Ok(p) => p,
+                Err(ds) => {
+                    for d in ds {
+                        eprintln!("{}", d);
+                    }
+                    process::exit(1);
+                }
+            };
+            let mut id = None;
+            let mut merchant = None;
+            let mut amount = None;
+            let mut category = None;
+            let mut executed_at = None;
+            let mut currency = "USD".to_string();
+            let mut date = None;
+            let mut merchant_id = None;
+            let mut flags = Vec::new();
+            while let Some(arg) = args.next() {
+                let value = args.next().unwrap_or_else(|| {
+                    eprintln!("missing value for {}", arg);
+                    process::exit(2);
+                });
+                match arg.as_str() {
+                    "--id" => id = Some(value),
+                    "--merchant" => merchant = Some(value),
+                    "--amount" => {
+                        amount = Some(value.parse::<i128>().unwrap_or_else(|_| {
+                            eprintln!("invalid --amount");
+                            process::exit(2);
+                        }))
+                    }
+                    "--category" => category = Some(value),
+                    "--executed-at" => executed_at = Some(value),
+                    "--currency" => currency = value,
+                    "--date" => date = Some(value),
+                    "--merchant-id" => merchant_id = Some(value),
+                    "--flag" => flags.push(value),
+                    _ => {
+                        eprintln!("unknown argument: {}", arg);
+                        process::exit(2);
+                    }
+                }
+            }
+            let transaction = Transaction {
+                id: id.unwrap_or_else(|| {
+                    eprintln!("--id is required");
+                    process::exit(2);
+                }),
+                merchant: merchant.unwrap_or_else(|| {
+                    eprintln!("--merchant is required");
+                    process::exit(2);
+                }),
+                merchant_id,
+                amount: amount.unwrap_or_else(|| {
+                    eprintln!("--amount is required");
+                    process::exit(2);
+                }),
+                currency,
+                date,
+                category,
+                flags,
+                excluded: false,
+            };
+            let executed_at = executed_at.unwrap_or_else(|| {
+                eprintln!("--executed-at is required for reproducible audit records");
+                process::exit(2);
+            });
+            match classify_at(&program, &transaction, &executed_at) {
+                Ok((out, explanation, audit)) => {
+                    println!("result={:?}", out);
+                    println!("{}", explanation.render());
+                    println!("{}", audit.render_report());
+                }
+                Err(e) => {
+                    eprintln!("classification: {}", e);
+                    process::exit(1);
+                }
+            }
+        }
 
         "format" => {
             println!("{}", text.trim());

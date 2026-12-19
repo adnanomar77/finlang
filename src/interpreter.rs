@@ -8,6 +8,11 @@ use std::collections::{HashMap, VecDeque};
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
     U64(u64),
+    Money {
+        minor: i128,
+        currency: crate::ast::Currency,
+        scale: u8,
+    },
     Bool(bool),
     Function {
         params: Vec<String>,
@@ -98,6 +103,16 @@ impl Interpreter {
     ) -> Result<Value, String> {
         match expr {
             TypedExpr::Int { value, .. } => Ok(Value::U64(*value)),
+            TypedExpr::Money {
+                minor,
+                currency,
+                scale,
+                ..
+            } => Ok(Value::Money {
+                minor: *minor,
+                currency: currency.clone(),
+                scale: *scale,
+            }),
             TypedExpr::Bool { value, .. } => Ok(Value::Bool(*value)),
             TypedExpr::Binary {
                 op, left, right, ..
@@ -105,18 +120,50 @@ impl Interpreter {
                 let l = self.interpret(left, state)?;
                 let r = self.interpret(right, state)?;
                 let result = match op {
-                    crate::ast::BinOp::Add => Value::U64(match (l, r) {
+                    crate::ast::BinOp::Add => match (l, r) {
+                        (
+                            Value::Money {
+                                minor: a,
+                                currency: ac,
+                                scale: as_,
+                            },
+                            Value::Money {
+                                minor: b,
+                                currency: bc,
+                                scale: bs,
+                            },
+                        ) if ac == bc && as_ == bs => Value::Money {
+                            minor: a.checked_add(b).ok_or("money addition overflow")?,
+                            currency: ac,
+                            scale: as_,
+                        },
                         (Value::U64(a), Value::U64(b)) => {
-                            a.checked_add(b).ok_or("addition overflow")?
+                            Value::U64(a.checked_add(b).ok_or("addition overflow")?)
                         }
                         _ => return Err("arithmetic expects numbers".into()),
-                    }),
-                    crate::ast::BinOp::Sub => Value::U64(match (l, r) {
+                    },
+                    crate::ast::BinOp::Sub => match (l, r) {
+                        (
+                            Value::Money {
+                                minor: a,
+                                currency: ac,
+                                scale: as_,
+                            },
+                            Value::Money {
+                                minor: b,
+                                currency: bc,
+                                scale: bs,
+                            },
+                        ) if ac == bc && as_ == bs => Value::Money {
+                            minor: a.checked_sub(b).ok_or("money subtraction overflow")?,
+                            currency: ac,
+                            scale: as_,
+                        },
                         (Value::U64(a), Value::U64(b)) => {
-                            a.checked_sub(b).ok_or("subtraction underflow")?
+                            Value::U64(a.checked_sub(b).ok_or("subtraction underflow")?)
                         }
                         _ => return Err("arithmetic expects numbers".into()),
-                    }),
+                    },
                     crate::ast::BinOp::Mul => Value::U64(match (l, r) {
                         (Value::U64(a), Value::U64(b)) => {
                             a.checked_mul(b).ok_or("multiplication overflow")?
@@ -130,18 +177,66 @@ impl Interpreter {
                     }),
                     crate::ast::BinOp::Lt => Value::Bool(match (l, r) {
                         (Value::U64(a), Value::U64(b)) => a < b,
+                        (
+                            Value::Money {
+                                minor: a,
+                                currency: ac,
+                                scale: as_,
+                            },
+                            Value::Money {
+                                minor: b,
+                                currency: bc,
+                                scale: bs,
+                            },
+                        ) if ac == bc && as_ == bs => a < b,
                         _ => return Err("comparison expects numbers".into()),
                     }),
                     crate::ast::BinOp::Gt => Value::Bool(match (l, r) {
                         (Value::U64(a), Value::U64(b)) => a > b,
+                        (
+                            Value::Money {
+                                minor: a,
+                                currency: ac,
+                                scale: as_,
+                            },
+                            Value::Money {
+                                minor: b,
+                                currency: bc,
+                                scale: bs,
+                            },
+                        ) if ac == bc && as_ == bs => a > b,
                         _ => return Err("comparison expects numbers".into()),
                     }),
                     crate::ast::BinOp::Le => Value::Bool(match (l, r) {
                         (Value::U64(a), Value::U64(b)) => a <= b,
+                        (
+                            Value::Money {
+                                minor: a,
+                                currency: ac,
+                                scale: as_,
+                            },
+                            Value::Money {
+                                minor: b,
+                                currency: bc,
+                                scale: bs,
+                            },
+                        ) if ac == bc && as_ == bs => a <= b,
                         _ => return Err("comparison expects numbers".into()),
                     }),
                     crate::ast::BinOp::Ge => Value::Bool(match (l, r) {
                         (Value::U64(a), Value::U64(b)) => a >= b,
+                        (
+                            Value::Money {
+                                minor: a,
+                                currency: ac,
+                                scale: as_,
+                            },
+                            Value::Money {
+                                minor: b,
+                                currency: bc,
+                                scale: bs,
+                            },
+                        ) if ac == bc && as_ == bs => a >= b,
                         _ => return Err("comparison expects numbers".into()),
                     }),
                     crate::ast::BinOp::Eq => Value::Bool(l == r),
