@@ -8,6 +8,7 @@ Inductive AssetKind := Money (c : Currency).
 Inductive BinOp := Add | Sub | Mul | Div | Lt | Gt | Le | Ge | Eq.
 
 Inductive Expr :=
+| EUnit
 | EInt (n : nat)
 | EMoney (minor : nat) (c : Currency) (scale : nat)
 | EBool (b : bool)
@@ -41,4 +42,5 @@ Record FinancialState := mkState {
   required_ratio : list (string * nat);
   asset_value    : list (string * nat)
 }.
+
 

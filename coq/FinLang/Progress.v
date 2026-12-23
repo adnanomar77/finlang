@@ -84,5 +84,6 @@ Proof.
     apply E_Call. reflexivity.
   - right. exists empty_state.
     exists (set_balance empty_state a (get_balance empty_state a + m)).
-    exists (EBool true). apply E_Mint.
+    exists EUnit. apply E_Mint.
 Qed.
+

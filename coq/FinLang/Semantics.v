@@ -1,4 +1,4 @@
-﻿(** FinLang Semantics - M3.5 Extended small-step. *)
+﻿(** FinLang Semantics - M3.5+EUnit. *)
 From Stdlib Require Import Arith Bool String List.
 Import ListNotations.
 Require Import Syntax.
@@ -26,6 +26,7 @@ Definition set_balance (S : FinancialState) (a : string) (n : nat) : FinancialSt
 
 Fixpoint subst_expr (x : string) (v : Expr) (e : Expr) {struct e} : Expr :=
   match e with
+  | EUnit => EUnit
   | EInt n => EInt n
   | EMoney m c s => EMoney m c s
   | EBool b => EBool b
@@ -71,31 +72,23 @@ Fixpoint subst_many (params : list string) (args : list Expr) (e : Expr) {struct
   end.
 
 Inductive value : Expr -> Prop :=
+| V_Unit : value EUnit
 | V_Int : forall n, value (EInt n)
 | V_Money : forall m c s, value (EMoney m c s)
 | V_Bool : forall b, value (EBool b)
 | V_Function : forall params body, value (EFunction params body).
 
-(** M3.5 scope: arithmetic, comparisons (all 5 ops), If, Let, Call,
-    Mint, Transfer. Oracle/Validate/ToAmount/UnsafeAssumeTrusted and
-    financial ops with state preconditions are excluded; Progress (M5)
-    covers this "computable fragment". Call-by-name semantics is used. *)
-
 Inductive step : FinancialState -> Expr -> FinancialState -> Expr -> Prop :=
 | E_Add : forall S m1 m2 c s,
-    step S (EBinary Add (EMoney m1 c s) (EMoney m2 c s))
-           S (EMoney (m1 + m2) c s)
+    step S (EBinary Add (EMoney m1 c s) (EMoney m2 c s)) S (EMoney (m1 + m2) c s)
 | E_Sub : forall S m1 m2 c s,
     (m2 <=? m1) = true ->
-    step S (EBinary Sub (EMoney m1 c s) (EMoney m2 c s))
-           S (EMoney (m1 - m2) c s)
+    step S (EBinary Sub (EMoney m1 c s) (EMoney m2 c s)) S (EMoney (m1 - m2) c s)
 | E_Mul : forall S m1 m2 c s,
-    step S (EBinary Mul (EMoney m1 c s) (EMoney m2 c s))
-           S (EMoney (m1 * m2) c s)
+    step S (EBinary Mul (EMoney m1 c s) (EMoney m2 c s)) S (EMoney (m1 * m2) c s)
 | E_Div : forall S m1 m2 c s,
     (1 <=? m2) = true ->
-    step S (EBinary Div (EMoney m1 c s) (EMoney m2 c s))
-           S (EMoney (Nat.div m1 m2) c s)
+    step S (EBinary Div (EMoney m1 c s) (EMoney m2 c s)) S (EMoney (Nat.div m1 m2) c s)
 | E_Lt_True : forall S m1 m2 c s,
     (m1 <? m2) = true ->
     step S (EBinary Lt (EMoney m1 c s) (EMoney m2 c s)) S (EBool true)
@@ -126,26 +119,20 @@ Inductive step : FinancialState -> Expr -> FinancialState -> Expr -> Prop :=
 | E_Eq_False : forall S m1 m2 c s,
     (m1 =? m2) = false ->
     step S (EBinary Eq (EMoney m1 c s) (EMoney m2 c s)) S (EBool false)
-| E_If_True : forall S e1 e2,
-    step S (EIf (EBool true) e1 e2) S e1
-| E_If_False : forall S e1 e2,
-    step S (EIf (EBool false) e1 e2) S e2
-| E_Let : forall S x v body,
-    step S (ELet x v body) S (subst_expr x v body)
+| E_If_True : forall S e1 e2, step S (EIf (EBool true) e1 e2) S e1
+| E_If_False : forall S e1 e2, step S (EIf (EBool false) e1 e2) S e2
+| E_Let : forall S x v body, step S (ELet x v body) S (subst_expr x v body)
 | E_Call : forall S params body args,
     length params = length args ->
-    step S (ECall (EFunction params body) args)
-           S (subst_many params args body)
+    step S (ECall (EFunction params body) args) S (subst_many params args body)
 | E_Mint : forall S a minor c s,
     step S (EMint a (EMoney minor c s))
-           (set_balance S a (get_balance S a + minor))
-           (EBool true)
+           (set_balance S a (get_balance S a + minor)) EUnit
 | E_Transfer : forall S from to minor c s,
     (minor <=? get_balance S from) = true ->
     step S (ETransfer from to (EMoney minor c s))
            (set_balance (set_balance S from (get_balance S from - minor))
-                        to (get_balance S to + minor))
-           (EBool true).
+                        to (get_balance S to + minor)) EUnit.
 
 Inductive step_star : FinancialState -> Expr -> FinancialState -> Expr -> Prop :=
 | star_refl : forall S e, step_star S e S e

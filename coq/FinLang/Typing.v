@@ -36,6 +36,7 @@ Fixpoint lookup (x : string) (l : list (string * Ty)) : option Ty :=
   end.
 
 Inductive has_type : TypeEnv -> Expr -> Ty -> Prop :=
+| T_Unit : forall env, has_type env EUnit TUnit
 | T_Int : forall env n,
     has_type env (EInt n) (TAmount USD AKPlain)
 | T_Money : forall env m c s,
@@ -132,6 +133,7 @@ Inductive has_type : TypeEnv -> Expr -> Ty -> Prop :=
     has_type env pred TBool ->
     has_type env body s ->
     has_type env (EPolicyDef name param pred body) s.
+
 
 
 
