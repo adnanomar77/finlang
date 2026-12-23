@@ -7,3 +7,17 @@
 
 /target/
 /crates/*/target/
+
+# Local scripts & Coq build artifacts
+*.ps1
+proofs/*.aux
+proofs/*.vok
+proofs/*.vos
+proofs/*.glob
+
+# Coq build artifacts
+*.vo
+*.vok
+*.vos
+*.glob
+*.aux
