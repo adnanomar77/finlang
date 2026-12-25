@@ -1,5 +1,5 @@
-﻿(** FinLang Typing - Ty system (M2). *)
-From Stdlib Require Import Arith Bool String List.
+﻿(** FinLang Typing - nat variables. *)
+From Stdlib Require Import Arith Bool String List Lia.
 Import ListNotations.
 Require Import Syntax.
 
@@ -22,21 +22,27 @@ Inductive Ty :=
 | TCollateral (id : string) (c : Currency).
 
 Record TypeEnv := mkEnv {
-  vars : list (string * Ty);
-  linear : list (string * Ty);
+  vars : list (nat * Ty);
+  linear : list (nat * Ty);
   policies : list (string * Ty)
 }.
 
-Definition env_empty : TypeEnv := mkEnv (@nil (string * Ty)) (@nil (string * Ty)) (@nil (string * Ty)).
+Definition env_empty : TypeEnv :=
+  mkEnv (@nil (nat * Ty)) (@nil (nat * Ty)) (@nil (string * Ty)).
 
-Fixpoint lookup (x : string) (l : list (string * Ty)) : option Ty :=
+Fixpoint lookup_nat (x : nat) (l : list (nat * Ty)) : option Ty :=
   match l with
   | [] => None
-  | (y, t) :: rest => match String.eqb x y with true => Some t | false => lookup x rest end
+  | (y, t) :: rest =>
+      match Nat.eqb x y with
+      | true => Some t
+      | false => lookup_nat x rest
+      end
   end.
 
 Inductive has_type : TypeEnv -> Expr -> Ty -> Prop :=
-| T_Unit : forall env, has_type env EUnit TUnit
+| T_Unit : forall env,
+    has_type env EUnit TUnit
 | T_Int : forall env n,
     has_type env (EInt n) (TAmount USD AKPlain)
 | T_Money : forall env m c s,
@@ -85,17 +91,18 @@ Inductive has_type : TypeEnv -> Expr -> Ty -> Prop :=
     has_type env e2 t ->
     has_type env (EIf cnd e1 e2) t
 | T_Let : forall env x v b t1 t2,
+    lookup_nat x (vars env) = None ->
     has_type env v t1 ->
     has_type (mkEnv ((x, t1) :: vars env) (linear env) (policies env)) b t2 ->
     has_type env (ELet x v b) t2
 | T_Var_Vars : forall env x t,
-    lookup x (vars env) = Some t ->
+    lookup_nat x (vars env) = Some t ->
     has_type env (EVar x) t
 | T_Var_Linear : forall env x c,
-    lookup x (linear env) = Some (TLinearAsset (Money c)) ->
+    lookup_nat x (linear env) = Some (TLinearAsset (Money c)) ->
     has_type env (EVar x) (TLinearAsset (Money c))
 | T_Transfer : forall env from to x c,
-    lookup x (linear env) = Some (TLinearAsset (Money c)) ->
+    lookup_nat x (linear env) = Some (TLinearAsset (Money c)) ->
     has_type env (ETransfer from to (EVar x)) TUnit
 | T_Mint : forall env a amt c k,
     has_type env amt (TAmount c k) ->
@@ -110,10 +117,10 @@ Inductive has_type : TypeEnv -> Expr -> Ty -> Prop :=
     has_type env (EToAmount v) (TAmount c (AKFromVerified p f))
 | T_Function : forall env body s,
     has_type env body s ->
-    has_type env (EFunction [] body) (TFunction [] s)
+    has_type env (EFunction (@nil nat) body) (TFunction (@nil Ty) s)
 | T_Call : forall env f s,
-    has_type env f (TFunction [] s) ->
-    has_type env (ECall f []) s
+    has_type env f (TFunction (@nil Ty) s) ->
+    has_type env (ECall f (@nil Expr)) s
 | T_CreateLoan : forall env b p id amt ca cv r,
     has_type env amt (TAmount USD AKPlain) ->
     has_type env cv (TAmount USD AKPlain) ->
@@ -133,9 +140,3 @@ Inductive has_type : TypeEnv -> Expr -> Ty -> Prop :=
     has_type env pred TBool ->
     has_type env body s ->
     has_type env (EPolicyDef name param pred body) s.
-
-
-
-
-
-

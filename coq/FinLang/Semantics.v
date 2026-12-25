@@ -24,13 +24,13 @@ Definition set_balance (S : FinancialState) (a : string) (n : nat) : FinancialSt
            (debts S) (collaterals S) (loan_status S)
            (required_ratio S) (asset_value S).
 
-Fixpoint subst_expr (x : string) (v : Expr) (e : Expr) {struct e} : Expr :=
+Fixpoint subst_expr (x : nat) (v : Expr) (e : Expr) {struct e} : Expr :=
   match e with
   | EUnit => EUnit
   | EInt n => EInt n
   | EMoney m c s => EMoney m c s
   | EBool b => EBool b
-  | EVar y => match String.eqb x y with true => v | false => EVar y end
+  | EVar y => match Nat.eqb x y with true => v | false => EVar y end
   | EBinary op l r => EBinary op (subst_expr x v l) (subst_expr x v r)
   | EIf c t f => EIf (subst_expr x v c) (subst_expr x v t) (subst_expr x v f)
   | ETransfer fr to a => ETransfer fr to (subst_expr x v a)
@@ -39,7 +39,7 @@ Fixpoint subst_expr (x : string) (v : Expr) (e : Expr) {struct e} : Expr :=
   | EValidate o p => EValidate (subst_expr x v o) p
   | EToAmount ve => EToAmount (subst_expr x v ve)
   | ELet y val body =>
-      match String.eqb x y with
+      match Nat.eqb x y with
       | true => ELet y (subst_expr x v val) body
       | false => ELet y (subst_expr x v val) (subst_expr x v body)
       end
@@ -51,7 +51,7 @@ Fixpoint subst_expr (x : string) (v : Expr) (e : Expr) {struct e} : Expr :=
       EPriceUpdate (subst_expr x v l) (subst_expr x v np)
   | ELiquidate l => ELiquidate (subst_expr x v l)
   | EFunction params body =>
-      match existsb (fun p => String.eqb x p) params with
+      match existsb (fun p => Nat.eqb x p) params with
       | true => EFunction params body
       | false => EFunction params (subst_expr x v body)
       end
@@ -61,7 +61,7 @@ Fixpoint subst_expr (x : string) (v : Expr) (e : Expr) {struct e} : Expr :=
       EPolicyDef name param (subst_expr x v pred) (subst_expr x v body)
   end.
 
-Fixpoint subst_many (params : list string) (args : list Expr) (e : Expr) {struct params} : Expr :=
+Fixpoint subst_many (params : list nat) (args : list Expr) (e : Expr) {struct params} : Expr :=
   match params with
   | [] => e
   | p :: ps =>
@@ -140,3 +140,4 @@ Inductive step_star : FinancialState -> Expr -> FinancialState -> Expr -> Prop :
     step S1 e1 S2 e2 ->
     step_star S2 e2 S3 e3 ->
     step_star S1 e1 S3 e3.
+
