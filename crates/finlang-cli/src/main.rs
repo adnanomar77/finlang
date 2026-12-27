@@ -4,6 +4,7 @@ use finlang_core::{
     state::FinancialState,
 };
 use std::{collections::HashMap, env, fs, process};
+mod form;
 
 fn usage() {
     eprintln!("Usage:");
@@ -74,6 +75,11 @@ fn main() {
         return;
     }
 
+    if command == "form" {
+        form::run_form();
+        return;
+    }
+
     if command == "test" {
         let status = process::Command::new("cargo")
             .arg("test")
@@ -83,7 +89,7 @@ fn main() {
         process::exit(status.code().unwrap_or(1));
     }
 
-    // باقي الكود كما هو
+    // Ø¨Ø§Ù‚ÙŠ Ø§Ù„ÙƒÙˆØ¯ ÙƒÙ…Ø§ Ù‡Ùˆ
     let path = match args.next() {
         Some(p) => p,
         None => {

@@ -34,6 +34,11 @@ pub enum BinOp {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Expr {
     Int(u64),
+    Money {
+        minor: i128,
+        currency: Currency,
+        scale: u8,
+    },
     Bool(bool),
     Function {
         params: Vec<String>,

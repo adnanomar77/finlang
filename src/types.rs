@@ -7,6 +7,10 @@ pub enum AmountKind {
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Type {
+    Money {
+        currency: Currency,
+        scale: u8,
+    },
     Amount {
         currency: Currency,
         kind: AmountKind,

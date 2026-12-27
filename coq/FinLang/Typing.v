@@ -136,7 +136,10 @@ Inductive has_type : TypeEnv -> Expr -> Ty -> Prop :=
 | T_Liquidate : forall env l id,
     has_type env l (TLoan id) ->
     has_type env (ELiquidate l) TUnit
+| T_Loan : forall env id,
+    has_type env (ELoan id) (TLoan id)
 | T_PolicyDef : forall env name param pred body s,
     has_type env pred TBool ->
     has_type env body s ->
     has_type env (EPolicyDef name param pred body) s.
+

@@ -129,9 +129,11 @@ pub fn type_check(
                 match (&lty, &rty) {
                     (Type::Amount { currency: lc, .. }, Type::Amount { currency: rc, .. })
                         if lc == rc => {}
+                    (Type::Money { currency: lc, scale: ls }, Type::Money { currency: rc, scale: rs })
+                        if lc == rc && ls == rs => {}
                     _ => {
                         return Err(format!(
-                            "arithmetic requires two Amount operands, got {:?} and {:?}",
+                            "arithmetic requires compatible Amount or Money operands, got {:?} and {:?}",
                             lty, rty
                         ))
                     }
@@ -191,6 +193,26 @@ pub fn type_check(
             Ok((
                 TypedExpr::Int {
                     value: *n,
+                    ty: ty.clone(),
+                },
+                ty,
+            ))
+        }
+
+        Expr::Money {
+            minor,
+            currency,
+            scale,
+        } => {
+            let ty = Type::Money {
+                currency: currency.clone(),
+                scale: *scale,
+            };
+            Ok((
+                TypedExpr::Money {
+                    minor: *minor,
+                    currency: currency.clone(),
+                    scale: *scale,
                     ty: ty.clone(),
                 },
                 ty,

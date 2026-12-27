@@ -1,5 +1,5 @@
-﻿(** FinLang Semantics - M3.5+EUnit. *)
-From Stdlib Require Import Arith Bool String List.
+﻿(** FinLang Semantics - full rewrite with CreateLoan step. *)
+From Stdlib Require Import Arith Bool String List Lia.
 Import ListNotations.
 Require Import Syntax.
 
@@ -13,16 +13,64 @@ Fixpoint assoc_lookup (A : Type) (x : string) (l : list (string * A)) : option A
       end
   end.
 
-Definition get_balance (S : FinancialState) (a : string) : nat :=
-  match assoc_lookup nat a (balances S) with
-  | Some n => n
-  | None => 0
+Fixpoint remove_key (a : string) (l : list (string * nat)) : list (string * nat) :=
+  match l with
+  | [] => []
+  | (k, v) :: rest =>
+      match String.eqb a k with
+      | true => remove_key a rest
+      | false => (k, v) :: remove_key a rest
+      end
   end.
 
+Fixpoint remove_key_gen {A : Type} (a : string) (l : list (string * A)) : list (string * A) :=
+  match l with
+  | [] => []
+  | (k, v) :: rest =>
+      match String.eqb a k with
+      | true => remove_key_gen a rest
+      | false => (k, v) :: remove_key_gen a rest
+      end
+  end.
+
+Definition get_balance (S : FinancialState) (a : string) : nat :=
+  match assoc_lookup nat a (balances S) with Some n => n | None => 0 end.
+
 Definition set_balance (S : FinancialState) (a : string) (n : nat) : FinancialState :=
-  mkState ((a, n) :: balances S) (assets S) (receivables S)
+  mkState ((a, n) :: remove_key a (balances S)) (assets S) (receivables S)
            (debts S) (collaterals S) (loan_status S)
            (required_ratio S) (asset_value S).
+
+Definition get_receivables (S : FinancialState) (id : string) : nat :=
+  match assoc_lookup nat id (receivables S) with Some n => n | None => 0 end.
+
+Definition get_debts (S : FinancialState) (id : string) : nat :=
+  match assoc_lookup nat id (debts S) with Some n => n | None => 0 end.
+
+Definition set_debts (S : FinancialState) (id : string) (n : nat) : FinancialState :=
+  mkState (balances S) (assets S) (receivables S)
+           ((id, n) :: remove_key_gen id (debts S)) (collaterals S) (loan_status S)
+           (required_ratio S) (asset_value S).
+
+Definition set_collaterals (S : FinancialState) (id : string) (n : nat) : FinancialState :=
+  mkState (balances S) (assets S) (receivables S)
+           (debts S) ((id, n) :: remove_key_gen id (collaterals S)) (loan_status S)
+           (required_ratio S) (asset_value S).
+
+Definition set_receivables (S : FinancialState) (id : string) (n : nat) : FinancialState :=
+  mkState (balances S) (assets S) ((id, n) :: remove_key_gen id (receivables S))
+           (debts S) (collaterals S) (loan_status S)
+           (required_ratio S) (asset_value S).
+
+Definition set_loan_status (S : FinancialState) (id : string) (st : LoanStatus) : FinancialState :=
+  mkState (balances S) (assets S) (receivables S)
+           (debts S) (collaterals S) ((id, st) :: remove_key_gen id (loan_status S))
+           (required_ratio S) (asset_value S).
+
+Definition set_required_ratio (S : FinancialState) (id : string) (r : nat) : FinancialState :=
+  mkState (balances S) (assets S) (receivables S)
+           (debts S) (collaterals S) (loan_status S)
+           ((id, r) :: remove_key_gen id (required_ratio S)) (asset_value S).
 
 Fixpoint subst_expr (x : nat) (v : Expr) (e : Expr) {struct e} : Expr :=
   match e with
@@ -30,35 +78,30 @@ Fixpoint subst_expr (x : nat) (v : Expr) (e : Expr) {struct e} : Expr :=
   | EInt n => EInt n
   | EMoney m c s => EMoney m c s
   | EBool b => EBool b
-  | EVar y => match Nat.eqb x y with true => v | false => EVar y end
+  | EVar y => if Nat.eqb x y then v else EVar y
   | EBinary op l r => EBinary op (subst_expr x v l) (subst_expr x v r)
   | EIf c t f => EIf (subst_expr x v c) (subst_expr x v t) (subst_expr x v f)
-  | ETransfer fr to a => ETransfer fr to (subst_expr x v a)
+  | ETransfer fr to' a => ETransfer fr to' (subst_expr x v a)
   | EMint a amt => EMint a (subst_expr x v amt)
   | EOracleRead f => EOracleRead f
   | EValidate o p => EValidate (subst_expr x v o) p
   | EToAmount ve => EToAmount (subst_expr x v ve)
   | ELet y val body =>
-      match Nat.eqb x y with
-      | true => ELet y (subst_expr x v val) body
-      | false => ELet y (subst_expr x v val) (subst_expr x v body)
-      end
+      if Nat.eqb x y then ELet y (subst_expr x v val) body
+      else ELet y (subst_expr x v val) (subst_expr x v body)
   | ECreateLoan b p id amt ca cv r =>
       ECreateLoan b p id (subst_expr x v amt) ca (subst_expr x v cv) r
-  | ERepay b p l pay =>
-      ERepay b p (subst_expr x v l) (subst_expr x v pay)
-  | EPriceUpdate l np =>
-      EPriceUpdate (subst_expr x v l) (subst_expr x v np)
+  | ERepay b p l pay => ERepay b p (subst_expr x v l) (subst_expr x v pay)
+  | EPriceUpdate l np => EPriceUpdate (subst_expr x v l) (subst_expr x v np)
   | ELiquidate l => ELiquidate (subst_expr x v l)
+  | ELoan id => ELoan id
   | EFunction params body =>
-      match existsb (fun p => Nat.eqb x p) params with
-      | true => EFunction params body
-      | false => EFunction params (subst_expr x v body)
-      end
-  | ECall f args =>
-      ECall (subst_expr x v f) (map (subst_expr x v) args)
+      if existsb (fun p => Nat.eqb x p) params then EFunction params body
+      else EFunction params (subst_expr x v body)
+  | ECall f args => ECall (subst_expr x v f) (map (subst_expr x v) args)
   | EPolicyDef name param pred body =>
-      EPolicyDef name param (subst_expr x v pred) (subst_expr x v body)
+      if Nat.eqb x param then EPolicyDef name param (subst_expr x v pred) body
+      else EPolicyDef name param (subst_expr x v pred) (subst_expr x v body)
   end.
 
 Fixpoint subst_many (params : list nat) (args : list Expr) (e : Expr) {struct params} : Expr :=
@@ -76,7 +119,8 @@ Inductive value : Expr -> Prop :=
 | V_Int : forall n, value (EInt n)
 | V_Money : forall m c s, value (EMoney m c s)
 | V_Bool : forall b, value (EBool b)
-| V_Function : forall params body, value (EFunction params body).
+| V_Function : forall params body, value (EFunction params body)
+| V_Loan : forall id, value (ELoan id).
 
 Inductive step : FinancialState -> Expr -> FinancialState -> Expr -> Prop :=
 | E_Add : forall S m1 m2 c s,
@@ -132,7 +176,35 @@ Inductive step : FinancialState -> Expr -> FinancialState -> Expr -> Prop :=
     (minor <=? get_balance S from) = true ->
     step S (ETransfer from to (EMoney minor c s))
            (set_balance (set_balance S from (get_balance S from - minor))
-                        to (get_balance S to + minor)) EUnit.
+                        to (get_balance S to + minor)) EUnit
+| E_CreateLoan : forall S b p id n c r s,
+    (n <=? get_balance S p) = true ->
+    step S (ECreateLoan b p id (EMoney n USD s) "USD" (EMoney c USD s) r)
+           (set_required_ratio
+             (set_loan_status
+               (set_receivables
+                 (set_debts
+                   (set_collaterals
+                     (set_balance
+                       (set_balance S p (get_balance S p - n))
+                       b (get_balance S b + n))
+                     id c)
+                   id n)
+                 p (get_receivables S p + n))
+               id ActiveSafe)
+             id r)
+           (ELoan id)| E_Repay : forall S b p id pay s,
+    (pay <=? get_balance S b) = true ->
+    (pay <=? get_debts S id) = true ->
+    step S (ERepay b p (ELoan id) (EMoney pay USD s))
+           (set_loan_status
+             (set_debts
+               (set_balance
+                 (set_balance S b (get_balance S b - pay))
+                 p (get_balance S p + pay))
+               id (get_debts S id - pay))
+             id (if Nat.eqb (get_debts S id - pay) 0 then Closed else ActiveSafe))
+           EUnit.
 
 Inductive step_star : FinancialState -> Expr -> FinancialState -> Expr -> Prop :=
 | star_refl : forall S e, step_star S e S e
@@ -140,4 +212,5 @@ Inductive step_star : FinancialState -> Expr -> FinancialState -> Expr -> Prop :
     step S1 e1 S2 e2 ->
     step_star S2 e2 S3 e3 ->
     step_star S1 e1 S3 e3.
+
 

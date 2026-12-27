@@ -12,6 +12,11 @@ pub const BYTECODE_VERSION: u16 = 1;
 #[derive(Debug, Clone, PartialEq)]
 pub enum OpCode {
     Push(u64),
+    PushMoney {
+        minor: i128,
+        currency: crate::ast::Currency,
+        scale: u8,
+    },
     PushBool(bool),
     Binary(crate::ast::BinOp),
     Select {
@@ -99,6 +104,16 @@ pub fn compile(typed: &TypedExpr) -> Bytecode {
 fn emit(e: &TypedExpr, out: &mut Vec<OpCode>) {
     match e {
         TypedExpr::Int { value, .. } => out.push(OpCode::Push(*value)),
+        TypedExpr::Money {
+            minor,
+            currency,
+            scale,
+            ..
+        } => out.push(OpCode::PushMoney {
+            minor: *minor,
+            currency: currency.clone(),
+            scale: *scale,
+        }),
         TypedExpr::Bool { value, .. } => out.push(OpCode::PushBool(*value)),
         TypedExpr::Binary {
             op, left, right, ..
@@ -245,7 +260,11 @@ pub fn verify(code: &Bytecode) -> Result<(), VerifyError> {
     let mut depth: isize = 0;
     for (pc, op) in code.ops.iter().enumerate() {
         let delta = match op {
-            OpCode::Push(_) | OpCode::PushBool(_) | OpCode::Load(_) | OpCode::OracleRead(_) => 1,
+            OpCode::Push(_)
+            | OpCode::PushMoney { .. }
+            | OpCode::PushBool(_)
+            | OpCode::Load(_)
+            | OpCode::OracleRead(_) => 1,
             OpCode::Store(_) | OpCode::Pop => -1,
             OpCode::Validate(_) | OpCode::ToAmount | OpCode::UnsafeAssumeTrusted => 0,
             OpCode::Binary(_) => -1,
@@ -353,6 +372,19 @@ impl Vm {
                 stack.push(Value::U64(*n));
                 Ok(Value::U64(*n))
             }
+            OpCode::PushMoney {
+                minor,
+                currency,
+                scale,
+            } => {
+                let value = Value::Money {
+                    minor: *minor,
+                    currency: currency.clone(),
+                    scale: *scale,
+                };
+                stack.push(value.clone());
+                Ok(value)
+            }
             OpCode::PushBool(b) => {
                 stack.push(Value::Bool(*b));
                 Ok(Value::Bool(*b))
@@ -365,18 +397,50 @@ impl Vm {
                     .pop()
                     .ok_or_else(|| "binary left operand missing".to_string())?;
                 let result = match op {
-                    crate::ast::BinOp::Add => Value::U64(match (left, right) {
+                    crate::ast::BinOp::Add => match (left, right) {
+                        (
+                            Value::Money {
+                                minor: a,
+                                currency: ac,
+                                scale: as_,
+                            },
+                            Value::Money {
+                                minor: b,
+                                currency: bc,
+                                scale: bs,
+                            },
+                        ) if ac == bc && as_ == bs => Value::Money {
+                            minor: a.checked_add(b).ok_or("money addition overflow")?,
+                            currency: ac,
+                            scale: as_,
+                        },
                         (Value::U64(a), Value::U64(b)) => {
-                            a.checked_add(b).ok_or("addition overflow")?
+                            Value::U64(a.checked_add(b).ok_or("addition overflow")?)
                         }
                         _ => return Err("arithmetic expects numbers".into()),
-                    }),
-                    crate::ast::BinOp::Sub => Value::U64(match (left, right) {
+                    },
+                    crate::ast::BinOp::Sub => match (left, right) {
+                        (
+                            Value::Money {
+                                minor: a,
+                                currency: ac,
+                                scale: as_,
+                            },
+                            Value::Money {
+                                minor: b,
+                                currency: bc,
+                                scale: bs,
+                            },
+                        ) if ac == bc && as_ == bs => Value::Money {
+                            minor: a.checked_sub(b).ok_or("money subtraction overflow")?,
+                            currency: ac,
+                            scale: as_,
+                        },
                         (Value::U64(a), Value::U64(b)) => {
-                            a.checked_sub(b).ok_or("subtraction underflow")?
+                            Value::U64(a.checked_sub(b).ok_or("subtraction underflow")?)
                         }
                         _ => return Err("arithmetic expects numbers".into()),
-                    }),
+                    },
                     crate::ast::BinOp::Mul => Value::U64(match (left, right) {
                         (Value::U64(a), Value::U64(b)) => {
                             a.checked_mul(b).ok_or("multiplication overflow")?
@@ -392,18 +456,66 @@ impl Vm {
                     }),
                     crate::ast::BinOp::Lt => Value::Bool(match (left, right) {
                         (Value::U64(a), Value::U64(b)) => a < b,
+                        (
+                            Value::Money {
+                                minor: a,
+                                currency: ac,
+                                scale: as_,
+                            },
+                            Value::Money {
+                                minor: b,
+                                currency: bc,
+                                scale: bs,
+                            },
+                        ) if ac == bc && as_ == bs => a < b,
                         _ => return Err("comparison expects numbers".into()),
                     }),
                     crate::ast::BinOp::Gt => Value::Bool(match (left, right) {
                         (Value::U64(a), Value::U64(b)) => a > b,
+                        (
+                            Value::Money {
+                                minor: a,
+                                currency: ac,
+                                scale: as_,
+                            },
+                            Value::Money {
+                                minor: b,
+                                currency: bc,
+                                scale: bs,
+                            },
+                        ) if ac == bc && as_ == bs => a > b,
                         _ => return Err("comparison expects numbers".into()),
                     }),
                     crate::ast::BinOp::Le => Value::Bool(match (left, right) {
                         (Value::U64(a), Value::U64(b)) => a <= b,
+                        (
+                            Value::Money {
+                                minor: a,
+                                currency: ac,
+                                scale: as_,
+                            },
+                            Value::Money {
+                                minor: b,
+                                currency: bc,
+                                scale: bs,
+                            },
+                        ) if ac == bc && as_ == bs => a <= b,
                         _ => return Err("comparison expects numbers".into()),
                     }),
                     crate::ast::BinOp::Ge => Value::Bool(match (left, right) {
                         (Value::U64(a), Value::U64(b)) => a >= b,
+                        (
+                            Value::Money {
+                                minor: a,
+                                currency: ac,
+                                scale: as_,
+                            },
+                            Value::Money {
+                                minor: b,
+                                currency: bc,
+                                scale: bs,
+                            },
+                        ) if ac == bc && as_ == bs => a >= b,
                         _ => return Err("comparison expects numbers".into()),
                     }),
                     crate::ast::BinOp::Eq => Value::Bool(left == right),

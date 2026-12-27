@@ -136,6 +136,9 @@ impl<'a> Parser<'a> {
             Token::False => Ok(Expr::Bool(false)),
             Token::Fn => self.function_literal(),
             Token::Ident(n) => {
+                if n == "money" && matches!(self.peek(), Token::LParen) {
+                    return self.money_literal();
+                }
                 if matches!(self.peek(), Token::LParen) {
                     self.lparen()?;
                     let mut args = Vec::new();
@@ -283,6 +286,30 @@ impl<'a> Parser<'a> {
     }
     fn comma(&mut self) -> Result<(), String> {
         self.expect(|t| matches!(t, Token::Comma), "Expected ','")
+    }
+    fn money_literal(&mut self) -> Result<Expr, String> {
+        self.lparen()?;
+        let minor = match self.take() {
+            Token::Number(n) => n as i128,
+            _ => return Err(self.err("money minor must be an integer")),
+        };
+        self.comma()?;
+        let currency = match self.ident("Expected currency")?.as_str() {
+            "USD" => Currency::USD,
+            "EUR" => Currency::EUR,
+            x => return Err(format!("unsupported currency '{}'", x)),
+        };
+        self.comma()?;
+        let scale = match self.take() {
+            Token::Number(n) if n <= 18 => n as u8,
+            _ => return Err(self.err("money scale must be an integer from 0 to 18")),
+        };
+        self.rparen()?;
+        Ok(Expr::Money {
+            minor,
+            currency,
+            scale,
+        })
     }
     fn call2<F: FnOnce(String, Expr) -> Expr>(&mut self, f: F) -> Result<Expr, String> {
         self.lparen()?;

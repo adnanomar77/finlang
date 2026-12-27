@@ -27,6 +27,7 @@ Inductive Expr :=
 | ERepay (borrower pool : string) (loan payment : Expr)
 | EPriceUpdate (loan : Expr) (new_price : Expr)
 | ELiquidate (loan : Expr)
+| ELoan (loan_id : string)
 | ECall (f : Expr) (args : list Expr)
 | EFunction (params : list nat) (body : Expr)
 | EPolicyDef (name : string) (param : nat) (pred body : Expr).
@@ -75,6 +76,7 @@ Fixpoint fv (e : Expr) : list nat :=
   | ERepay _ _ l p => fv l ++ fv p
   | EPriceUpdate l np => fv l ++ fv np
   | ELiquidate l => fv l
+  | ELoan _ => []
   | EFunction ps b => srem_many ps (fv b)
   | ECall f args => fv f ++ flat_map fv args
   | EPolicyDef _ param pred body => srem param (fv pred ++ fv body)
@@ -96,4 +98,6 @@ Proof.
   intros l Hin. pose proof (nat_in_le_max l (fresh l) Hin) as Hle.
   unfold fresh in Hle. lia.
 Qed.
+
+
 
