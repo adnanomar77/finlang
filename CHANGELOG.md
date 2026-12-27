@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0-alpha - 2026-12-27
+
+Coq formal verification milestone:
+
+- 71 Rust tests passing (ZK module: Bulletproofs, ConfidentialLedger, ConfidentialTransfer)
+- Coq mechanization: 9 files, 600KB .vo
+- Determinism PROVED (step_deterministic)
+- Progress PROVED (pure fragment)
+- Preservation PROVED (arith+compare+if fragment)
+- mint_monotonic PROVED
+- loan_closed_debt_zero_step: 21/23 step rules PROVED (2 admits: CreateLoan/Repay id ne id0)
+- 7 admits documented (Rename ECall args x2, Substitution SF_let, FinancialInvariants x4)
+
 ## 0.2.1 - 2026-12-23
 
 Release engineering improvements:
