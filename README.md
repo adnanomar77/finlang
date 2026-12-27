@@ -275,3 +275,18 @@ committed value lies in `[0, 2^64)`.
   (`create_transfer` / `verify_transfer`)
 
 Dependencies added: `bulletproofs = "4.0"`, `curve25519-dalek-ng = "4.1"`, `merlin = "3"`.
+
+## Formal verification status (v0.3.0-alpha)
+
+Coq mechanization (coq/FinLang/, Rocq 9.1):
+- **Syntax.v** — AST + state (nat variables + fresh + all_vars)
+- **Typing.v** — 28 typing rules (T_Let freshness)
+- **Semantics.v** — 23 step rules (arithmetic, comparisons, If, Let, Call, Mint, Transfer, CreateLoan, Repay)
+- **Determinism.v** — **proved** (step_deterministic, no admits)
+- **Progress.v** — **proved** (progress_pure, pure fragment)
+- **Preservation.v** — **proved** (preservation_arith, arith+compare+if fragment)
+- **Rename.v** — rename_noop + rename_avoids (2 admits: ECall args)
+- **FinancialInvariants.v** — mint_monotonic (proved); loan_closed_debt_zero_step (21/23 rules; 2 admits: CreateLoan/Repay id≠id0); loan_closed_debt_zero_reachable (admitted); active_safe_not_liquidatable (admitted); transfer_conservation (admitted)
+- **Substitution.v** — subst_preserves_subst_frag (admitted: SF_let alpha-conversion)
+
+**Total**: 7 admits tracked (2 Rename ECall args + 1 Substitution alpha-conversion + 4 FinancialInvariants).
