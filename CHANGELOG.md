@@ -1,4 +1,4 @@
-# Changelog
+﻿# Changelog
 
 ## 0.3.0-alpha - 2026-12-27
 

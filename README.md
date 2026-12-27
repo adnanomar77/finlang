@@ -1,10 +1,10 @@
-FinLang
+﻿FinLang
 
 FinLang is a deterministic, statically checked financial-contract language prototype designed for expressing financial state transitions with explicit resource, oracle, policy, and execution semantics.
 
 The implementation provides a complete compilation and execution pipeline:
 
-source .fin → lexer → parser → AST → type checker → typed AST → bytecode → verified VM → atomic state transition
+source .fin â†’ lexer â†’ parser â†’ AST â†’ type checker â†’ typed AST â†’ bytecode â†’ verified VM â†’ atomic state transition
 
 The current semantics version is finlang-0.2.
 
@@ -80,13 +80,13 @@ policy Minimum(x: Amount) {
 The verified-oracle flow is:
 
 Oracle
-  ↓
+  â†“
 validate(...)
-  ↓
+  â†“
 Verified
-  ↓
+  â†“
 toAmount(...)
-  ↓
+  â†“
 Amount
 
 An explicit unsafe boundary is also available:
@@ -191,7 +191,7 @@ Format a program:
 
 finlang format examples/loan.fin
 
-Run the program’s test workflow:
+Run the programâ€™s test workflow:
 
 finlang test
 
@@ -219,38 +219,38 @@ The examples demonstrate deterministic arithmetic, conditional execution, financ
 Project Structure
 
 src/
-├── ast.rs
-├── lexer.rs
-├── parser.rs
-├── type_checker.rs
-├── typed_ast.rs
-├── compiler.rs
-├── bytecode.rs
-├── interpreter.rs
-├── state.rs
-├── effects.rs
-├── abstract_interpreter.rs
-└── zk.rs
+â”œâ”€â”€ ast.rs
+â”œâ”€â”€ lexer.rs
+â”œâ”€â”€ parser.rs
+â”œâ”€â”€ type_checker.rs
+â”œâ”€â”€ typed_ast.rs
+â”œâ”€â”€ compiler.rs
+â”œâ”€â”€ bytecode.rs
+â”œâ”€â”€ interpreter.rs
+â”œâ”€â”€ state.rs
+â”œâ”€â”€ effects.rs
+â”œâ”€â”€ abstract_interpreter.rs
+â””â”€â”€ zk.rs
 tests/
-├── full_program_tests.rs
-├── functions.rs
-├── language_features.rs
-├── policies.rs
-├── property_tests.rs
-├── roadmap_tests.rs
-└── vm_tests.rs
+â”œâ”€â”€ full_program_tests.rs
+â”œâ”€â”€ functions.rs
+â”œâ”€â”€ language_features.rs
+â”œâ”€â”€ policies.rs
+â”œâ”€â”€ property_tests.rs
+â”œâ”€â”€ roadmap_tests.rs
+â””â”€â”€ vm_tests.rs
 fuzz/
 proofs/
 docs/
 
 Documentation
 
-* Language Reference — Complete language specification.
-* Getting Started — Installation and first-use guide.
-* Formal Semantics — Execution model and safety obligations.
-* Threat Model — Security assumptions and threat considerations.
-* Security — Security reporting information.
-* Security Audit — Internal security review scope.
+* Language Reference â€” Complete language specification.
+* Getting Started â€” Installation and first-use guide.
+* Formal Semantics â€” Execution model and safety obligations.
+* Threat Model â€” Security assumptions and threat considerations.
+* Security â€” Security reporting information.
+* Security Audit â€” Internal security review scope.
 
 Release status
 
@@ -279,14 +279,14 @@ Dependencies added: `bulletproofs = "4.0"`, `curve25519-dalek-ng = "4.1"`, `merl
 ## Formal verification status (v0.3.0-alpha)
 
 Coq mechanization (coq/FinLang/, Rocq 9.1):
-- **Syntax.v** — AST + state (nat variables + fresh + all_vars)
-- **Typing.v** — 28 typing rules (T_Let freshness)
-- **Semantics.v** — 23 step rules (arithmetic, comparisons, If, Let, Call, Mint, Transfer, CreateLoan, Repay)
-- **Determinism.v** — **proved** (step_deterministic, no admits)
-- **Progress.v** — **proved** (progress_pure, pure fragment)
-- **Preservation.v** — **proved** (preservation_arith, arith+compare+if fragment)
-- **Rename.v** — rename_noop + rename_avoids (2 admits: ECall args)
-- **FinancialInvariants.v** — mint_monotonic (proved); loan_closed_debt_zero_step (21/23 rules; 2 admits: CreateLoan/Repay id≠id0); loan_closed_debt_zero_reachable (admitted); active_safe_not_liquidatable (admitted); transfer_conservation (admitted)
-- **Substitution.v** — subst_preserves_subst_frag (admitted: SF_let alpha-conversion)
+- **Syntax.v** â€” AST + state (nat variables + fresh + all_vars)
+- **Typing.v** â€” 28 typing rules (T_Let freshness)
+- **Semantics.v** â€” 23 step rules (arithmetic, comparisons, If, Let, Call, Mint, Transfer, CreateLoan, Repay)
+- **Determinism.v** â€” **proved** (step_deterministic, no admits)
+- **Progress.v** â€” **proved** (progress_pure, pure fragment)
+- **Preservation.v** â€” **proved** (preservation_arith, arith+compare+if fragment)
+- **Rename.v** â€” rename_noop + rename_avoids (2 admits: ECall args)
+- **FinancialInvariants.v** â€” mint_monotonic (proved); loan_closed_debt_zero_step (21/23 rules; 2 admits: CreateLoan/Repay idâ‰ id0); loan_closed_debt_zero_reachable (admitted); active_safe_not_liquidatable (admitted); transfer_conservation (admitted)
+- **Substitution.v** â€” subst_preserves_subst_frag (admitted: SF_let alpha-conversion)
 
 **Total**: 7 admits tracked (2 Rename ECall args + 1 Substitution alpha-conversion + 4 FinancialInvariants).

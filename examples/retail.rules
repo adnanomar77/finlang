@@ -1,0 +1,4 @@
+version 1.0
+// Exact transaction rules: one rule per line.
+rule groceries priority 100 when merchant contains tesco and amount between 0 100000 then category Groceries and flag Supermarket
+rule utilities priority 90 when merchant contains electric and amount between 0 500000 then category Utilities
